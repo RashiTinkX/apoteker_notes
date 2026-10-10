@@ -1,0 +1,15 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Generated results (re-create by running the pipeline)
+outputs/
+
+# Downloaded / cached datasets (large, re-fetchable)
+data/cache/
+data/fareez/
+data/primock57/
+data/sources/
+data/kb_rare.json
+data/*.prev.json

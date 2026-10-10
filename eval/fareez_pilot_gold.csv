@@ -1,0 +1,23 @@
+case,cut,category,clinician_text,gold_kb,gold_aliases,label_source
+RES0001,108,RES,"PE high on list; also cancer, infection, autoimmune lung disease",pulmonary embolism,pulmonary embolism|lung cancer|pneumonia|interstitial lung disease,fareez_blinded_physician
+RES0003,90,RES,"rule out strep throat; else viral causes",,strep throat|streptococcal pharyngitis|pharyngitis|tonsillitis|viral pharyngitis,fareez_blinded_physician
+RES0004,126,RES,"mono (EBV) likely; also strep throat",,infectious mononucleosis|mononucleosis|glandular fever|epstein-barr|strep throat|streptococcal pharyngitis,fareez_blinded_physician
+RES0005,112,RES,"lung cancer worry; COPD, lingering (fungal) pneumonia, asbestos-related scarring",,lung cancer|copd|chronic obstructive|pneumonia|asbestosis|pulmonary fibrosis,fareez_blinded_physician
+RES0006,102,RES,"most likely chronic bronchitis related to smoking",,chronic bronchitis|copd|chronic obstructive,fareez_blinded_physician
+RES0007,98,RES,"asthma, poorly controlled",asthma,asthma,fareez_blinded_physician
+RES0009,76,RES,concerned about pulmonary embolism,pulmonary embolism,pulmonary embolism,fareez_blinded_physician
+RES0012,122,RES,"infection most likely (chills, night sweats); also CHF, PE",pneumonia,pneumonia|respiratory infection|chest infection|bronchitis|pulmonary embolism|heart failure,fareez_blinded_physician
+RES0013,75,RES,"possibly pulmonary embolism (pleuritic pain); infection unlikely",pulmonary embolism,pulmonary embolism|pleurisy|pneumothorax,fareez_blinded_physician
+RES0014,108,RES,"asthma; rule out pneumonia, allergic rhinitis",asthma,asthma|pneumonia|allergic rhinitis|hay fever,fareez_blinded_physician
+RES0015,114,RES,"rule out TB first; then pneumonia, COPD, lung cancer",,tuberculosis|pneumonia|copd|lung cancer,fareez_blinded_physician
+RES0016,104,RES,"pulmonary fibrosis; also lung cancer, asthma, COPD",,pulmonary fibrosis|interstitial lung disease|lung cancer|asthma|copd,fareez_blinded_physician
+RES0017,103,RES,"asbestos exposure / pulmonary fibrosis; connective tissue disease",,asbestosis|pulmonary fibrosis|interstitial lung disease|connective tissue disease,fareez_blinded_physician
+RES0018,97,RES,"COVID-19; other viral infection or pneumonia",,covid|coronavirus|viral infection|pneumonia,fareez_blinded_physician
+RES0019,112,RES,"viral infection: COVID-19, influenza, common cold",,covid|coronavirus|influenza|flu|common cold|viral infection,fareez_blinded_physician
+RES0020,130,RES,"cardiac cause (diabetic); pneumonia; viral incl. COVID-19",,heart attack|myocardial infarction|acute coronary syndrome|angina|coronary|pneumonia|covid|viral infection,fareez_blinded_physician
+MSK0003,95,MSK,"psoriatic arthritis, reactive arthritis, ankylosing spondylitis",,psoriatic arthritis|reactive arthritis|ankylosing spondylitis|spondyloarthritis,fareez_blinded_physician
+MSK0004,68,MSK,most likely ankle sprain; exclude fracture,,sprain|ankle sprain|fracture,fareez_blinded_physician
+MSK0005,116,MSK,lateral epicondylitis (tennis elbow),,lateral epicondylitis|tennis elbow|epicondylitis|tendinopathy|tendinitis,fareez_blinded_physician
+MSK0006,135,MSK,lumbar radiculopathy (sciatica),,sciatica|radiculopathy|herniated disc|disc herniation,fareez_blinded_physician
+MSK0007,146,MSK,medial epicondylitis / tendinopathy,,medial epicondylitis|golfer's elbow|epicondylitis|tendinopathy|tendinitis,fareez_blinded_physician
+GAS0005,90,GAS,"COVID-19 (GI presentation), other GI virus, common cold",,covid|coronavirus|gastroenteritis|viral gastroenteritis|common cold|viral infection,fareez_blinded_physician

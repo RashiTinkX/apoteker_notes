@@ -1,0 +1,58 @@
+case,clinician_text,gold_kb,gold_aliases,label_source
+day1_consultation01,gastroenteritis,gastroenteritis,gastroenteritis|food poisoning,note_imp
+day1_consultation02,flare up of eczema,,eczema|atopic dermatitis|dermatitis,note_imp
+day1_consultation03,migraine,migraine,migraine,note_imp
+day1_consultation04,viral URTI/influenza,upper respiratory tract infection|influenza,urti|upper respiratory tract infection|common cold|influenza|flu,note_imp
+day1_consultation05,?UTI. also need to exclude pregnancy,urinary tract infection,uti|urinary tract infection|cystitis,note_imp
+day1_consultation06,exacerbation of heart failure,congestive heart failure|heart failure,heart failure|congestive heart failure,note_imp
+day1_consultation07,viral URTI/? LRTI,upper respiratory tract infection|bronchitis|pneumonia,urti|upper respiratory tract infection|common cold|lrti|lower respiratory tract infection|chest infection|bronchitis,note_imp
+day1_consultation08,dermatitis,,dermatitis|eczema,note_imp
+day1_consultation09,UTI/cystitis,urinary tract infection,uti|urinary tract infection|cystitis,note_imp
+day1_consultation10,UTI,urinary tract infection,uti|urinary tract infection|cystitis,note_imp
+day1_consultation11,gastroenteritis,gastroenteritis,gastroenteritis|food poisoning,note_imp
+day1_consultation12,gastroenteritis,gastroenteritis,gastroenteritis|food poisoning,note_imp
+day1_consultation13,migraines,migraine,migraine,note_imp
+day1_consultation14,viral URTI,upper respiratory tract infection,urti|upper respiratory tract infection|common cold,note_imp
+day1_consultation15,contact dermatitis,,contact dermatitis|dermatitis|eczema,note_imp
+day2_consultation01,need to exclude impacted wax in ear canal first,,ear wax|earwax|cerumen|impacted wax,note_imp
+day2_consultation02,possible bursitis,,bursitis,note_imp
+day2_consultation03,? Bell's Palsy- need to rule out any other focal neurology,,bell's palsy|bells palsy|facial nerve palsy|facial palsy,note_imp
+day2_consultation04,"probable LRTI, possibly secondary to immunosuppression",pneumonia|bronchitis,lrti|lower respiratory tract infection|chest infection|pneumonia|bronchitis,note_imp
+day2_consultation05,TIAs- despite young age,transient ischemic attack,tia|transient ischemic attack|transient ischaemic attack,note_imp
+day2_consultation06,localized inflammatory reaction to insect bite,,insect bite|bite reaction|local reaction|allergic reaction,note_imp
+day2_consultation07,acute cardiac event- needs urgent ECG + trop T,myocardial infarction|coronary heart disease,acute coronary syndrome|myocardial infarction|heart attack|angina|unstable angina,note_imp
+day2_consultation08,"PUO, need to exclude malaria",,malaria|pyrexia of unknown origin|fever of unknown origin,note_imp
+day2_consultation09,? CVA,stroke (cerebrovascular accident),stroke|cva|cerebrovascular accident,note_imp
+day2_consultation10,tension type headache +/- migraine,migraine,tension headache|tension-type headache|migraine,note_imp
+day3_consultation01,suspected anaphylactic reaction (peanut),,anaphylaxis|anaphylactic|allergic reaction|food allergy|angioedema,note_inferred
+day3_consultation02,"r/o malaria, dengue, meningitis",,malaria|dengue|meningitis,note_inferred
+day3_consultation03,fatigue work-up; untreated hypothyroidism (off thyroxine),hypothyroidism,hypothyroidism|underactive thyroid,note_inferred
+day3_consultation04,asthma exacerbation (inhaler step-up),asthma,asthma,note_inferred
+day3_consultation05,labyrinthitis,,labyrinthitis|vestibular neuritis,note_inferred
+day3_consultation06,urticaria / r/o anaphylaxis after wasp sting,,urticaria|hives|anaphylaxis|allergic reaction,note_inferred
+day3_consultation07,eczema (Betnovate prescribed),,eczema|dermatitis,note_inferred
+day3_consultation08,Upper respiratory tract infection,upper respiratory tract infection,urti|upper respiratory tract infection|common cold,note_imp
+day3_consultation09,r/o MS (urgent neurology review),,multiple sclerosis,note_inferred
+day3_consultation10,Gastroenteritis,gastroenteritis,gastroenteritis|food poisoning,note_imp
+day4_consultation01,"MI, PE, GORD",myocardial infarction|pulmonary embolism|gastroesophageal reflux disease,myocardial infarction|heart attack|acute coronary syndrome|pulmonary embolism|gord|gerd|reflux,note_imp
+day4_consultation02,??hypothyroid?,hypothyroidism,hypothyroidism|underactive thyroid,note_imp
+day4_consultation03,PE,pulmonary embolism,pulmonary embolism|pe,note_imp
+day4_consultation04,"acute exacerbation of asthma, ?? allergy",asthma,asthma,note_imp
+day4_consultation05,gastroenteritis,gastroenteritis,gastroenteritis|food poisoning,note_imp
+day4_consultation06,likely migraine,migraine,migraine,note_inferred
+day4_consultation07,viral respiratory infection (sore throat then dry cough; improving),upper respiratory tract infection|bronchitis|influenza,urti|upper respiratory tract infection|common cold|viral infection|bronchitis|influenza,note_inferred
+day4_consultation08,depression. Hypothyroidism.,depression|hypothyroidism,depression|hypothyroidism|underactive thyroid,note_imp
+day4_consultation09,Asthma exacerbation.,asthma,asthma,note_imp
+day4_consultation10,"Simple constipation, PID, STI, UTI",urinary tract infection,constipation|pid|pelvic inflammatory disease|sti|sexually transmitted|uti|urinary tract infection,note_imp
+day5_consultation01,? Tension headache/first episode migraine,migraine,tension headache|tension-type headache|migraine,note_imp
+day5_consultation02,Likely UTI.,urinary tract infection,uti|urinary tract infection|cystitis,note_imp
+day5_consultation03,Work related anxiety. Insomnia.,anxiety,anxiety|insomnia,note_imp
+day5_consultation04,Abdominal pain ? cause,,,none
+day5_consultation05,? UTI.,urinary tract infection,uti|urinary tract infection|cystitis,note_imp
+day5_consultation06,Gastroenteritis ?Viral/?food poisoning.,gastroenteritis,gastroenteritis|food poisoning,note_imp
+day5_consultation07,Viral bronchitis.,bronchitis,bronchitis,note_imp
+day5_consultation08,Exacerbation asthma,asthma,asthma,note_imp
+day5_consultation09,fatigue + circular rash after US hiking (suspected Lyme),,lyme|borreliosis|erythema migrans,note_inferred
+day5_consultation10,Likely migraine,migraine,migraine,note_imp
+day5_consultation11,R knee pain in marathon trainee,,knee|patellofemoral|runner's knee|overuse injury,note_inferred
+day5_consultation12,New onset headache.,,,none

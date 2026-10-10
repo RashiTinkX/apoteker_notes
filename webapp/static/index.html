@@ -1,0 +1,526 @@
+<!doctype html>
+<!-- Purpose: the SpeechKG web page. Records doctor/patient speech, shows the transcript and analysis progress,
+     draws the knowledge graph, and shows the ranked diagnoses with their evidence. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpeechKG Live</title>
+<script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+<style>
+:root{
+  --bg:#f3f5f8; --panel:#ffffff; --ink:#0a0a0a; --muted:#4b5563; --line:#d5dbe3; --soft:#f3f5f8;
+  --navy:#14213d; --green:#1e5631;
+  --accent:#14213d; --patient:#14213d; --clinician:#1e5631; --rec:#14213d;
+  --ok:#1e5631; --bad:#0a0a0a; --warn:#14213d; --on-accent:#ffffff;
+  --mark-p:#d8ece0; --mark-a:#e4e7eb; --mark-q:#dbe2ef; --radius:12px;
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+  --bg:#111722; --panel:#0a0d14; --ink:#ffffff; --muted:#aab2bf; --line:#222a36; --soft:#111722;
+  --navy:#8eaee0; --green:#6cc493;
+  --accent:#8eaee0; --patient:#8eaee0; --clinician:#6cc493; --rec:#8eaee0;
+  --ok:#6cc493; --bad:#ffffff; --warn:#8eaee0; --on-accent:#000000;
+  --mark-p:#12301f; --mark-a:#1f2630; --mark-q:#16233b; }}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.topbar{background:var(--bg);border-bottom:1px solid var(--line)}
+header{max-width:1320px;margin:0 auto;padding:16px 16px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:baseline}
+h1{font-size:21px;margin:0;letter-spacing:-.01em;color:var(--navy)} h1 span{color:var(--clinician);font-weight:500}
+.status{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.pill{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;color:var(--muted);background:var(--panel)}
+.pill.ok::before,.pill.bad::before,.pill.wait::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.pill.ok::before{background:var(--ok)} .pill.bad::before{background:var(--bad)} .pill.wait::before{background:var(--warn)}
+.note{max-width:1320px;margin:0 auto;padding:10px 16px 0;color:var(--muted);font-size:13px}
+main{max-width:1320px;margin:0 auto;padding:12px 16px 48px;display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.25fr);gap:18px}
+@media (max-width:960px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.card h2 small{font-weight:400;color:var(--muted)}
+.rec-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.recbtn{appearance:none;border:2px solid var(--line);background:var(--soft);color:var(--ink);border-radius:14px;padding:18px 10px;
+  cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;font:600 15px system-ui;transition:transform .08s}
+.recbtn:active{transform:scale(.98)} .recbtn svg{width:34px;height:34px}
+.recbtn.patient{color:var(--patient);background:var(--soft);border-color:var(--line)}
+.recbtn.clinician{color:var(--clinician);background:var(--soft);border-color:var(--line)}
+.recbtn .sub{font:400 12px system-ui;color:var(--muted)}
+.recbtn.live{border-color:var(--green);background:color-mix(in srgb,var(--green) 12%,var(--panel));color:var(--green)}
+
+.recbtn.live .dot{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.recbtn:disabled{opacity:.45;cursor:not-allowed}
+.meter{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin:12px 0 4px}
+.meter i{display:block;height:100%;width:0;background:var(--green);transition:width .06s}
+.hint{font-size:12px;color:var(--muted)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+select,input[type=text],button.small{font:14px system-ui;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:7px 10px}
+input[type=text]{flex:1;min-width:160px}
+button.small{cursor:pointer} button.small:hover{border-color:var(--accent)}
+button.primary{appearance:none;border:0;border-radius:10px;background:var(--navy);color:var(--on-accent);font:600 15px system-ui;padding:11px 18px;cursor:pointer;width:100%;margin-top:12px}
+button.primary:disabled{opacity:.5;cursor:not-allowed}
+details summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:10px}
+#transcript{max-height:46vh;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.utt{display:grid;grid-template-columns:76px 1fr;gap:8px;padding:6px 8px;border-radius:8px;background:var(--soft)}
+.utt .who{font:600 11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.03em}
+.utt.patient{background:#14213d;color:#ffffff} .utt.patient .who{color:#ffffff} .utt.patient .who small{color:#c3cde0}
+.utt.patient mark{color:#0a0a0a} .utt.patient .hint{color:#d6deec}
+.utt.clinician .who,.utt.doctor .who{color:var(--clinician)}
+.utt .who small{display:block;font-weight:400;color:var(--muted)}
+.utt.flash{outline:2px solid var(--accent)}
+.empty{color:var(--muted);font-size:14px;padding:14px 0;text-align:center}
+mark{border-radius:3px;padding:0 2px;color:inherit;cursor:help}
+mark.present{background:var(--mark-p)} mark.absent{background:var(--mark-a)} mark.possible{background:var(--mark-q)}
+.stages{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;margin-bottom:10px}
+@media (max-width:760px){.stages{grid-template-columns:repeat(4,1fr)}}
+.lit{font-size:12px;margin-top:4px;padding:6px 8px;border-radius:6px;background:var(--soft);color:var(--ink)}
+.lit .p{margin-top:4px} .lit a{color:var(--accent)} .lit .contrary{color:var(--bad)}
+.codes{font-size:11.5px;color:var(--muted);margin-top:4px} .codes a{color:var(--muted)}
+.ask ol{margin:8px 0 0;padding-left:20px} .ask li{margin:4px 0} .ask b{color:var(--accent)}
+.stage{font-size:12px;text-align:center;padding:6px 4px;border-radius:8px;background:var(--soft);color:var(--muted);border:1px solid transparent}
+.stage.active{border-color:var(--navy);color:var(--navy);font-weight:600} .stage.done{color:var(--ok)}
+.stage b{display:block;font-size:13px}
+#log{font:12px ui-monospace,monospace;color:var(--muted);max-height:110px;overflow:auto;white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:8px}
+.hyp{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.hyp-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hyp-head .rank{font-weight:700;color:var(--accent)} .hyp-head h3{margin:0;font-size:17px}
+.badge{font-size:11.5px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:var(--muted)}
+.badge.high{color:var(--ok)} .badge.medium{color:var(--warn)} .badge.kg{color:var(--accent)} .badge.nokb{color:var(--bad)}
+.ev{list-style:none;padding:0;margin:8px 0 0}
+.ev li{border-left:3px solid var(--ok);padding:4px 0 4px 10px;margin:6px 0}
+.ev li.against{border-color:var(--bad);border-left-style:dashed}
+.ev .q{font-style:italic;color:var(--ink)}
+.ev .meta{font-size:12px;color:var(--muted)}
+.ev .kb{font-size:12px;color:var(--accent);margin-top:2px}
+.ev .kb q{color:var(--muted)} .ev .kb a{color:var(--accent)}
+.jump{font:11.5px ui-monospace,monospace;color:var(--accent);background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:0 5px;cursor:pointer}
+.why{font-size:13.5px;margin-top:8px;color:var(--ink)} .why .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-right:4px}
+.gap{font-size:12.5px;color:var(--muted);margin-top:6px}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+@media (max-width:560px){.summary{grid-template-columns:repeat(2,1fr)}}
+.stat{background:var(--soft);border-radius:8px;padding:8px 10px} .stat b{display:block;font-size:19px} .stat span{font-size:12px;color:var(--muted)}
+.links a{color:var(--accent);font-size:13px;margin-right:12px}
+table{width:100%;border-collapse:collapse;font-size:13px} td,th{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+tr.flag td{background:var(--mark-q)}
+.compare{font-size:13px;color:var(--muted);margin:8px 0 0}
+#kg{height:480px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:1.5px solid var(--navy)}
+</style>
+</head>
+<body>
+<div class="topbar"><header>
+  <h1>SpeechKG <span>· speak → knowledge graph → evidence-backed hypotheses</span></h1>
+  <div class="status" id="status"><span class="pill wait">connecting…</span></div>
+</header></div>
+<p class="note">Research prototype for clinician review, not a diagnostic device. Audio and analysis stay on this computer (local Whisper and local LLM).</p>
+
+<main>
+<div>
+  <section class="card">
+    <h2>Record <small>click a role to start, click again to stop</small></h2>
+    <div class="rec-row">
+      <button class="recbtn patient" id="btn-patient" data-role="patient">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
+        Patient<span class="sub">describes symptoms</span>
+      </button>
+      <button class="recbtn clinician" id="btn-clinician" data-role="clinician">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v3a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="12" r="2"/></svg>
+        Clinician<span class="sub">asks questions</span>
+      </button>
+    </div>
+    <div class="meter"><i id="level"></i></div>
+    <div class="hint" id="rec-hint">Speaker roles come from the button you press. A single mic can't reliably tell speakers apart, and mixing them up turns a symptom into a question.</div>
+
+    <details>
+      <summary>Type instead, or upload a recording</summary>
+      <div class="row">
+        <select id="type-role"><option value="patient">Patient</option><option value="clinician">Clinician</option></select>
+        <input type="text" id="type-text" placeholder="e.g. It burns when I pee and I keep needing to go">
+        <button class="small" id="type-add">Add</button>
+      </div>
+      <div class="row">
+        <select id="up-role"><option value="patient">Patient</option><option value="clinician">Clinician</option></select>
+        <input type="file" id="up-file" accept="audio/*">
+        <button class="small" id="up-go">Transcribe file</button>
+      </div>
+    </details>
+    <details id="demo-box">
+      <summary>Load a PriMock57 consultation (demo, no mic needed)</summary>
+      <div class="row"><select id="demo-case"></select><button class="small" id="demo-load">Load transcript</button></div>
+      <div class="hint" id="demo-gold"></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>Transcript <small id="utt-count"></small></h2>
+    <div id="transcript"><div class="empty">Nothing recorded yet.</div></div>
+    <div class="row">
+      <button class="small" id="undo">Undo last</button>
+      <button class="small" id="clear">New session</button>
+      <label class="hint" style="margin-left:auto"><input type="checkbox" id="entail" checked> verify quotes entail findings</label>
+      <label class="hint"><input type="checkbox" id="lit" checked> PubMed evidence</label>
+      <select id="llm"></select>
+    </div>
+    <button class="primary" id="analyze" disabled>Analyze conversation</button>
+  </section>
+</div>
+
+<div>
+  <section class="card" id="progress-card" hidden>
+    <h2>Analysis <small id="elapsed"></small></h2>
+    <div class="stages" id="stages"></div>
+    <div id="log"></div>
+  </section>
+  <section class="card" id="graph-card" hidden>
+    <h2>Knowledge graph <small>speech → findings → KB symptoms / literature → diseases</small></h2>
+    <div class="row" style="margin:0 0 8px">
+      <label class="hint">Focus <select id="graph-focus"></select></label>
+      <span class="legend" id="graph-legend"></span>
+    </div>
+    <div id="kg"></div>
+    <div class="hint" id="kg-info">Hover a node for details. Click a patient utterance to jump to it in the transcript, or a paper to open it.</div>
+  </section>
+  <section class="card" id="results-card">
+    <h2>Disease hypotheses &amp; evidence</h2>
+    <div id="results"><div class="empty">Record a conversation and press <b>Analyze</b>. Every hypothesis shown will cite the exact words that support it and the knowledge-base source that links them to the disease.</div></div>
+  </section>
+</div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = t => `${String(Math.floor(t/60)).padStart(2,"0")}:${String(Math.floor(t%60)).padStart(2,"0")}`;
+const STAGES = [["extract","Extract"],["entail","Entail"],["link","Link"],["propose","Propose"],["retrieve","Retrieve"],["fuse","Fuse"],["rerank","Rerank"],["evidence","Literature"],["ask","Ask next"],["rare","Rare"]];
+const CODE_URL = {"ICD-10": c => `https://icd.who.int/browse10/2019/en#/${c}`,
+  "ICD-11": c => `https://icd.who.int/browse/2024-01/foundation/en#${c}`,
+  "MeSH": c => `https://meshb.nlm.nih.gov/record/ui?ui=${c}`,
+  "MONDO": c => `https://monarchinitiative.org/${c.replace("_", ":")}`,
+  "Orphanet": c => `https://www.orpha.net/en/disease/detail/${c}`, "OMIM": c => `https://omim.org/entry/${c}`,
+  "SNOMED CT": c => `https://browser.ihtsdotools.org/?perspective=full&conceptId1=${c}`};
+let sid = null, t0 = performance.now(), utts = [], findings = [], busy = false;
+
+function clientLog(msg) {
+  try { fetch("/api/client-log", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({msg: String(msg)})}); } catch {}
+}
+window.addEventListener("error", e => clientLog("JS error: " + e.message + " @" + e.lineno));
+window.addEventListener("unhandledrejection", e => clientLog("promise rejected: " + (e.reason && e.reason.message || e.reason)));
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  if (!r.ok) { let m = r.statusText; try { m = (await r.json()).detail || m } catch {} ; throw new Error(m); }
+  return r.json();
+}
+async function newSession() {
+  sid = (await api("/api/session", {method: "POST"})).sid; t0 = performance.now();
+  utts = []; findings = []; renderTranscript();
+  $("#results").innerHTML = '<div class="empty">Record a conversation and press <b>Analyze</b>.</div>';
+  $("#progress-card").hidden = true;
+}
+const offset = () => (performance.now() - t0) / 1000;
+
+async function refreshStatus() {
+  try {
+    const s = await api("/api/status");
+    const pills = [
+      [`Whisper ${s.whisper}`, s.whisper === "ready" ? "ok" : s.whisper.startsWith("error") ? "bad" : "wait"],
+      [s.ollama_models.length ? `Ollama · ${s.ollama_models.length} models` : "Ollama offline", s.ollama_models.length ? "ok" : "bad"],
+      [`KB · ${s.kb_diseases} diseases`, s.kb_diseases ? "ok" : "wait"],
+    ];
+    $("#status").innerHTML = pills.map(([t, c]) => `<span class="pill ${c}">${esc(t)}</span>`).join("");
+    const sel = $("#llm");
+    if (!sel.options.length) {
+      const opts = s.ollama_models.map(m => `ollama:${m}`);
+      if (!opts.includes(s.default_llm)) opts.unshift(s.default_llm);
+      opts.push("openrouter:anthropic/claude-opus-5.5", "openrouter:anthropic/claude-sonnet-5.5");
+      sel.innerHTML = opts.map(o => `<option ${o === s.default_llm ? "selected" : ""}>${esc(o)}</option>`).join("");
+    }
+    if (!s.primock) $("#demo-box").hidden = true;
+    if (s.whisper !== "ready") setTimeout(refreshStatus, 2000);
+  } catch { setTimeout(refreshStatus, 3000); }
+}
+
+let rec = null, stream = null, chunks = [], recRole = null, recStart = 0, raf = 0, analyser = null;
+async function toggle(role) {
+  if (rec && recRole === role) return stop();
+  if (rec) await stop();
+  try { stream = stream || await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}); }
+  catch (e) { $("#rec-hint").textContent = "Microphone unavailable: " + e.message + ". Use the typed input below instead.";
+              clientLog("getUserMedia failed: " + e.name + " " + e.message); return; }
+  const ctx = new AudioContext(), src = ctx.createMediaStreamSource(stream);
+  analyser = ctx.createAnalyser(); analyser.fftSize = 512; src.connect(analyser);
+  const buf = new Uint8Array(analyser.fftSize);
+  const draw = () => { analyser.getByteTimeDomainData(buf); let p = 0; for (const v of buf) p = Math.max(p, Math.abs(v - 128));
+    $("#level").style.width = Math.min(100, p / 1.1) + "%"; raf = requestAnimationFrame(draw); };
+  draw();
+  const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "";
+  const recorder = new MediaRecorder(stream, mime ? {mimeType: mime} : {});
+  const myChunks = [], start = offset();
+  rec = recorder; recRole = role; recStart = start;
+  recorder.ondataavailable = e => { if (e.data && e.data.size) myChunks.push(e.data); };
+  recorder.onerror = e => clientLog("MediaRecorder error: " + (e.error && e.error.name));
+  recorder.onstop = () => {
+    const blob = new Blob(myChunks, {type: recorder.mimeType || "audio/webm"});
+    clientLog(`recorded ${role}: ${blob.size} bytes, ${myChunks.length} chunks, type ${blob.type}`);
+    if (!blob.size) { $("#rec-hint").textContent = "The recording was empty - check that the right microphone is selected."; return; }
+    upload(blob, role, start);
+  };
+  recorder.start(250);
+  document.querySelectorAll(".recbtn").forEach(b => b.classList.toggle("live", b.dataset.role === role));
+  $(`#btn-${role} .sub`).innerHTML = '<span class="dot">●</span> recording · click to stop';
+}
+function stop() {
+  return new Promise(res => {
+    if (!rec) return res();
+    const r = rec; r.addEventListener("stop", () => res(), {once: true}); r.stop();
+    cancelAnimationFrame(raf); $("#level").style.width = "0";
+    document.querySelectorAll(".recbtn").forEach(b => b.classList.remove("live"));
+    $("#btn-patient .sub").textContent = "describes symptoms"; $("#btn-clinician .sub").textContent = "asks questions";
+    rec = null; recRole = null;
+  });
+}
+async function upload(blob, role, start) {
+  const ext = (blob.type.includes("mp4") ? ".m4a" : blob.type.includes("ogg") ? ".ogg" : blob.type.includes("wav") ? ".wav" : ".webm");
+  const fd = new FormData(); fd.append("audio", blob, "segment" + ext); fd.append("role", role); fd.append("offset", start.toFixed(2));
+  pendingRow(role);
+  $("#rec-hint").textContent = "Transcribing your recording…";
+  try {
+    let r;
+    try { r = await api(`/api/session/${sid}/segment`, {method: "POST", body: fd}); }
+    catch (e) {
+      if (!/unknown session/i.test(e.message)) throw e;
+      const keep = utts.slice();
+      sid = (await api("/api/session", {method: "POST"})).sid;
+      for (const u of keep) await api(`/api/session/${sid}/text`, {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({role: u.speaker, text: u.text, offset: u.start})});
+      r = await api(`/api/session/${sid}/segment`, {method: "POST", body: fd});
+    }
+    utts = r.utterances;
+    $("#rec-hint").textContent = r.added ? `Added ${r.added} utterance(s).`
+      : "No speech detected in that segment. Speak a little louder or closer to the microphone, and click the button again to stop.";
+  } catch (e) { $("#rec-hint").innerHTML = `<b style="color:var(--bad)">Transcription failed:</b> ${esc(e.message)}`; }
+  renderTranscript();
+}
+function pendingRow(role) {
+  const el = document.createElement("div"); el.className = `utt ${role}`; el.id = "pending";
+  el.innerHTML = `<div class="who">${role}<small>…</small></div><div class="hint">transcribing…</div>`;
+  if ($("#transcript .empty")) $("#transcript").innerHTML = ""; $("#transcript").append(el); el.scrollIntoView({block: "nearest"});
+}
+
+function renderTranscript() {
+  const spans = {};
+  for (const f of findings) for (const s of f.spans) (spans[s.utt] ??= []).push({...s, f});
+  $("#utt-count").textContent = utts.length ? `${utts.length} utterances` : "";
+  $("#analyze").disabled = !utts.length || busy;
+  if (!utts.length) { $("#transcript").innerHTML = '<div class="empty">Nothing recorded yet.</div>'; return; }
+  $("#transcript").innerHTML = utts.map(u => {
+    let html = "", pos = 0;
+    for (const s of (spans[u.id] || []).sort((a, b) => a.start - b.start)) {
+      if (s.start < pos) continue;
+      html += esc(u.text.slice(pos, s.start)) + `<mark class="${s.f.assertion}" title="${esc(s.f.id + ": " + s.f.concept + " (" + s.f.assertion + ")")}">${esc(u.text.slice(s.start, s.end))}</mark>`;
+      pos = s.end;
+    }
+    html += esc(u.text.slice(pos));
+    return `<div class="utt ${esc(u.speaker)}" id="u-${u.id}"><div class="who">${esc(u.speaker)}<small>${u.id} · ${fmt(u.start)}</small></div><div>${html}</div></div>`;
+  }).join("");
+  $("#transcript").scrollTop = $("#transcript").scrollHeight;
+}
+function jump(uid) { const el = $(`#u-${uid}`); if (!el) return; el.scrollIntoView({behavior: "smooth", block: "center"});
+  el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1500); }
+document.addEventListener("click", e => { const b = e.target.closest(".jump"); if (b) jump(b.dataset.u); });
+
+async function analyze() {
+  if (rec) await stop();
+  busy = true; $("#analyze").disabled = true; $("#analyze").textContent = "Analyzing…";
+  $("#progress-card").hidden = false; $("#log").textContent = "";
+  $("#stages").innerHTML = STAGES.map(([k, l], i) => `<div class="stage" id="st-${k}"><b>${i + 1}</b>${l}</div>`).join("");
+  if (!$("#entail").checked) $("#st-entail").classList.add("done");
+  if (!$("#lit").checked) $("#st-evidence").classList.add("done");
+  try {
+    const {job} = await api(`/api/session/${sid}/analyze`, {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({llm: $("#llm").value, entailment: $("#entail").checked, literature: $("#lit").checked})});
+    let since = 0;
+    while (true) {
+      const j = await api(`/api/job/${job}?since=${since}`); since = j.n_logs;
+      for (const line of j.logs) {
+        $("#log").textContent += line + "\n"; $("#log").scrollTop = 1e9;
+        const m = line.match(/^\[(\w+)\]/); if (m) markStage(m[1]);
+      }
+      $("#elapsed").textContent = `${j.elapsed}s`;
+      if (j.done) { if (j.error) throw new Error(j.error); STAGES.forEach(([k]) => markStage(k, true)); showResults(j.result);
+        history.replaceState(null, "", `?job=${job}`); break; }
+      await new Promise(r => setTimeout(r, 1200));
+    }
+  } catch (e) { $("#results").innerHTML = `<div class="empty">Analysis failed: ${esc(e.message)}</div>`; }
+  busy = false; $("#analyze").textContent = "Analyze conversation"; $("#analyze").disabled = !utts.length;
+}
+function markStage(k, all) {
+  const idx = STAGES.findIndex(s => s[0] === k); if (idx < 0) return;
+  STAGES.forEach(([key], i) => { const el = $(`#st-${key}`); if (!el) return;
+    if (i < idx || all) { el.classList.remove("active"); el.classList.add("done"); }
+    else if (i === idx) el.classList.add("active"); });
+}
+function litBlock(L) {
+  if (!L) return "";
+  const a = L.association;
+  const head = a ? `MEDLINE: <b>${a.n_ab.toLocaleString()}</b> papers indexed with both <i>${esc(L.disease_mesh)}</i> and <i>${esc(L.symptom_mesh)}</i> (×${Math.round(a.lift).toLocaleString()} over chance, NPMI ${a.npmi})`
+                 : "Literature searched by text (no MeSH heading for one concept)";
+  const ps = (L.papers || []).map(p => `<div class="p ${p.stance === "contrary" ? "contrary" : ""}">[${esc(p.design)}${p.stance === "contrary" ? " · possible contrary evidence" : ""}] ${esc(p.journal)} ${p.year} ·
+     <a href="${esc(p.url)}" target="_blank" rel="noopener">PMID ${esc(p.pmid)}</a><br><q>${esc(p.sentence.slice(0, 230))}</q></div>`).join("");
+  return `<div class="lit">${head}${ps || '<div class="p">No abstract sentence states this link explicitly (co-indexing only).</div>'}</div>`;
+}
+function codesLine(c) {
+  if (!c || !Object.keys(c).length) return "";
+  return `<div class="codes">${Object.entries(c).map(([k, v]) => `${esc(k)} ${v.slice(0, 2).map(x => CODE_URL[k] ? `<a href="${esc(CODE_URL[k](x))}" target="_blank" rel="noopener">${esc(x)}</a>` : esc(x)).join(", ")}`).join(" · ")}</div>`;
+}
+function evItem(e, against) {
+  const kb = e.kg ? `<div class="kb">→ ${esc(e.kg.symptom)} <span class="meta">(edge weight ${e.kg.weight}; ${esc((e.kg.sources || []).join(" + "))})</span>
+      ${e.kg.evidence ? `<br><q>${esc(e.kg.evidence.slice(0, 200))}</q>` : ""} ${e.kg.url ? `<a href="${esc(e.kg.url)}" target="_blank" rel="noopener">source</a>` : ""}${against ? "" : litBlock(e.kg.literature)}</div>` : "";
+  const neg = e.assertion === "absent" ? " <em>(denied)</em>" : e.assertion === "possible" ? " <em>(uncertain)</em>" : "";
+  return `<li class="${against ? "against" : ""}"><b>${esc(e.concept)}</b>${neg}
+    <div class="q">“${esc(e.quote)}”</div>
+    <div class="meta"><button class="jump" data-u="${e.utt}">${e.utt}</button> ${esc(e.speaker)} at ${fmt(e.t)}${e.entailment === "yes" ? " · entailment ✓" : e.entailment === "disputed" ? ' · <span style="color:var(--bad)">⚠ verifier disputed this reading</span>' : ""}</div>${kb}</li>`;
+}
+let kgNet = null, kgData = null;
+const KG_STYLE = {
+  Utterance:    {level: 0, shape: "box",     fill: "panel", border: "navy",  name: "patient / clinician words"},
+  SpeechMarker: {level: 0, shape: "box",     fill: "soft",  border: "muted", name: "speech marker"},
+  Finding:      {level: 1, shape: "box",     fill: "green", border: "green", name: "finding (verified quote)", font: "on-accent"},
+  KBSymptom:    {level: 2, shape: "ellipse", fill: "soft",  border: "navy",  name: "KB symptom"},
+  Paper:        {level: 3, shape: "box",     fill: "panel", border: "green", name: "PubMed paper"},
+  Disease:      {level: 4, shape: "ellipse", fill: "navy",  border: "navy",  name: "disease", font: "on-accent"},
+  Hypothesis:   {level: 5, shape: "box",     fill: "panel", border: "navy",  name: "ranked hypothesis"},
+};
+function wrap(t, w = 22) {
+  const words = String(t).replace(/\s*\(.*?\)/g, "").split(/\s+/), lines = [""];
+  for (const x of words) { if ((lines.at(-1) + " " + x).trim().length > w && lines.at(-1)) lines.push(x); else lines[lines.length - 1] = (lines.at(-1) + " " + x).trim(); }
+  return lines.slice(0, 3).join(String.fromCharCode(10)) + (lines.length > 3 ? "…" : "");
+}
+function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue("--" + n).trim(); }
+function renderGraph(g, hyps) {
+  kgData = g;
+  $("#graph-card").hidden = false;
+  if (!window.vis) { $("#kg").innerHTML = '<div class="empty">Graph library could not load (offline?). Use the full report or graph.ttl.</div>'; return; }
+  $("#graph-legend").innerHTML = Object.values(KG_STYLE).filter(s => s.name !== "speech marker").map(s =>
+    `<span><i style="background:${cssVar(s.fill)};border-color:${cssVar(s.border)}"></i>${s.name}</span>`).join("") +
+    `<span><i style="background:none;border-style:dashed;border-color:${cssVar("ink")}"></i>contradicts</span>`;
+  $("#graph-focus").innerHTML = '<option value="">all hypotheses</option>' +
+    hyps.map(h => `<option value="hyp:${h.rank}">#${h.rank} ${esc(h.label)}</option>`).join("");
+  $("#graph-focus").onchange = () => drawGraph($("#graph-focus").value);
+  drawGraph(hyps.length ? "hyp:1" : "");
+  $("#graph-focus").value = hyps.length ? "hyp:1" : "";
+}
+function focusNodes(g, hid) {
+  if (!hid) return null;
+  const out = (src, rels) => g.links.filter(l => l.source === src && rels.includes(l.rel)).map(l => l.target);
+  const keep = new Set([hid]);
+  const dis = out(hid, ["about"]); dis.forEach(d => keep.add(d));
+  const finds = out(hid, ["supportedBy", "contradictedBy"]); finds.forEach(f => keep.add(f));
+  finds.forEach(f => out(f, ["evidencedBy"]).forEach(u => keep.add(u)));
+  finds.forEach(f => out(f, ["mapsTo"]).forEach(s => { if (g.links.some(l => l.source === s && dis.includes(l.target))) keep.add(s); }));
+  g.links.filter(l => l.rel === "evidenceFor" && dis.includes(l.target)).forEach(l => {
+    if (g.links.some(m => m.target === l.source && keep.has(m.source))) keep.add(l.source); });
+  return keep;
+}
+function drawGraph(hid) {
+  const g = kgData, keep = focusNodes(g, hid);
+  const vis_nodes = g.nodes.filter(n => n.type !== "Encounter" && (!keep || keep.has(n.id))).map(n => {
+    const st = KG_STYLE[n.type] || KG_STYLE.KBSymptom;
+    const denied = n.type === "Finding" && n.assertion === "absent";
+    return {id: n.id, level: st.level, shape: st.shape,
+      label: wrap(n.type === "Utterance" ? `${n.id} ${n.speaker}` : n.label || n.id),
+      title: (n.text || n.label || n.id),
+      color: {background: denied ? cssVar("panel") : cssVar(st.fill), border: denied ? cssVar("ink") : cssVar(st.border),
+              highlight: {background: cssVar("soft"), border: cssVar("green")}},
+      font: {color: denied ? cssVar("ink") : cssVar(st.font || "ink"), size: 16, face: "system-ui"},
+      margin: 8,
+      borderWidth: 1.6, shapeProperties: {borderDashes: denied ? [4, 3] : false}};
+  });
+  const ids = new Set(vis_nodes.map(n => n.id));
+  const onward = new Set(g.links.filter(l => ["mapsTo", "literature", "knownCondition"].includes(l.rel)
+      && ids.has(l.target) && g.links.some(m => m.source === l.target && ids.has(m.target))).map(l => l.source));
+  const flip = r => ["evidencedBy", "supportedBy", "contradictedBy"].includes(r);
+  const vis_edges = g.links.filter(l => ids.has(l.source) && ids.has(l.target) && l.rel !== "hasUtterance"
+      && !(l.rel === "supportedBy" && onward.has(l.target))).map(l => ({
+    from: flip(l.rel) ? l.target : l.source, to: flip(l.rel) ? l.source : l.target,
+    arrows: "to", title: l.rel + (l.evidence ? ": " + l.evidence : "") + (l.quote ? ': "' + l.quote + '"' : ""),
+    dashes: l.rel === "contradictedBy", width: l.rel === "associatedWith" ? 1 + 2 * (l.weight || 0) : 1,
+    color: {color: l.rel === "contradictedBy" ? cssVar("ink") : l.rel === "literature" || l.rel === "evidenceFor" || l.rel === "citedIn" ? cssVar("green") : cssVar("muted")},
+  }));
+  const data = {nodes: new vis.DataSet(vis_nodes), edges: new vis.DataSet(vis_edges)};
+  const options = {layout: {hierarchical: {direction: "LR", sortMethod: "directed", levelSeparation: 215, nodeSpacing: 40, treeSpacing: 60}},
+                   physics: false, interaction: {hover: true, tooltipDelay: 120, zoomView: true},
+                   edges: {smooth: false, arrows: {to: {scaleFactor: 0.6}}}};
+  if (kgNet) kgNet.destroy();
+  kgNet = new vis.Network($("#kg"), data, options);
+  kgNet.once("afterDrawing", () => kgNet.fit({animation: false, minZoomLevel: 0.55, maxZoomLevel: 1.2}));
+  kgNet.on("click", p => {
+    const id = p.nodes[0]; if (!id) return;
+    const n = g.nodes.find(x => x.id === id);
+    if (n && n.type === "Utterance") jump(n.id);
+    if (n && n.type === "Paper" && n.url) window.open(n.url, "_blank", "noopener");
+  });
+}
+function showResults(r) {
+  findings = r.findings; utts = r.utterances; renderTranscript();
+  if (r.graph) setTimeout(() => renderGraph(r.graph, r.hypotheses), 0);
+  const m = r.meta, rej = r.rejected;
+  const stats = `<div class="summary">
+    <div class="stat"><b>${r.findings.length}</b><span>grounded findings</span></div>
+    <div class="stat"><b>${m.grounding_rate}%</b><span>quotes verified</span></div>
+    <div class="stat"><b>${rej.extraction + rej.rerank}</b><span>LLM outputs rejected${rej.entailment ? ` · ${rej.entailment} disputed` : ""}</span></div>
+    <div class="stat"><b>${Math.round(m.seconds)}s</b><span>analysis time</span></div></div>`;
+  const cards = r.hypotheses.map(h => `<article class="hyp">
+    <div class="hyp-head"><span class="rank">#${h.rank}</span><h3>${esc(h.label)}</h3>
+      <span class="badge ${h.confidence}">${esc(h.confidence)} confidence</span>
+      ${h.support === "kg" ? '<span class="badge kg">KG-supported</span>' : h.support === "literature" ? '<span class="badge kg">literature-supported (Europe PMC)</span>' : '<span class="badge nokb">speech evidence only</span>'}</div>
+    ${codesLine(h.codes)}
+    <ul class="ev">${h.for.map(e => evItem(e, false)).join("")}${h.against.map(e => evItem(e, true)).join("")}</ul>
+    ${h.rationale ? `<div class="why"><span class="tag">LLM rationale · unverified prose</span>${esc(h.rationale)}</div>` : ""}
+    ${h.not_yet_elicited.length ? `<div class="gap"><b>Not yet asked about</b> (key KB symptoms never discussed): ${esc(h.not_yet_elicited.join(", "))}</div>` : ""}
+    ${h.to_check.length ? `<div class="gap"><b>Suggested checks:</b> ${esc(h.to_check.join("; "))}</div>` : ""}
+  </article>`).join("") || '<div class="empty">No hypothesis survived verification. Try describing more symptoms.</div>';
+  const markers = r.markers.length ? `<details><summary>Speech markers (exploratory, uncalibrated)</summary><table>
+    <tr><th>marker</th><th>value</th><th>indicator</th></tr>${r.markers.map(k => `<tr class="${k.flagged ? "flag" : ""}"><td>${esc(k.name)}</td><td>${k.value} ${esc(k.unit)}</td><td>${esc(k.indicator || "within heuristic range")}</td></tr>`).join("")}</table></details>` : "";
+  const ask = (r.next_questions || []).length ? `<div class="hyp ask"><div class="hyp-head"><h3>Ask next</h3><span class="badge">ranked by expected information gain</span></div><ol>${
+      r.next_questions.map(q => `<li><b>${esc(q.label)}?</b> <span class="meta">gain ${q.info_gain} bits · if yes, favours ${esc(q.if_yes_favours)}</span></li>`).join("")}</ol></div>` : "";
+  const rare = (r.rare || []).length ? `<div class="hyp"><div class="hyp-head"><h3>Rare diseases to consider</h3>
+      <span class="badge">phenotype screening · HPO + Orphanet · not part of the ranking above</span></div>
+      ${r.rare.map(x => `<div style="margin-top:8px"><b>${esc(x.label)}</b>
+        <span class="meta">· prevalence ${esc(x.prevalence?.class || "unknown")}${x.prevalence?.type ? " (" + esc(x.prevalence.type) + ")" : ""}</span>
+        ${codesLine(x.codes)}
+        <ul class="ev">${x.evidence.slice(0, 5).map(e => `<li><b>${esc(e.finding)}</b> → ${esc(e.phenotype)}
+          <div class="kb">${esc((e.hpo || "").slice(0, 160))} ${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">source</a>` : ""}</div></li>`).join("")}</ul>
+        ${x.against.length ? `<div class="gap">Against: ${esc(x.against.join(", "))}</div>` : ""}</div>`).join("")}
+      <div class="gap">Shown only when at least 3 reported findings match the disease's curated phenotypes; rarer diseases need stronger matches.
+      A prompt for specialist consideration, not a diagnosis.</div></div>` : "";
+  $("#results").innerHTML = stats + ask + cards + rare +
+    `<p class="compare">KG retrieval alone: ${esc(r.kg_top.join(", ") || "—")}<br>LLM alone (no KG): ${esc(r.llm_only_top.join(", ") || "—")}<br>LLM re-rank of KG candidates: ${esc((r.rerank_top || []).join(", ") || "—")}</p>` +
+    markers + `<p class="links"><a href="${r.links.report}" target="_blank">Full evidence report</a><a href="${r.links.ttl}" target="_blank">graph.ttl (RDF)</a><a href="${r.links.json}" target="_blank">case.json</a></p>`;
+}
+
+document.querySelectorAll(".recbtn").forEach(b => b.addEventListener("click", () => toggle(b.dataset.role)));
+$("#analyze").onclick = analyze;
+$("#undo").onclick = async () => { utts = (await api(`/api/session/${sid}/undo`, {method: "POST"})).utterances; findings = []; renderTranscript(); };
+$("#clear").onclick = newSession;
+$("#type-add").onclick = async () => {
+  const text = $("#type-text").value.trim(); if (!text) return;
+  utts = (await api(`/api/session/${sid}/text`, {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({role: $("#type-role").value, text, offset: offset()})})).utterances;
+  $("#type-text").value = ""; renderTranscript();
+};
+$("#type-text").addEventListener("keydown", e => { if (e.key === "Enter") $("#type-add").click(); });
+$("#up-go").onclick = () => { const f = $("#up-file").files[0]; if (f) upload(f, $("#up-role").value, offset()); };
+$("#demo-load").onclick = async () => {
+  await newSession(); const c = $("#demo-case").value;
+  utts = (await api(`/api/session/${sid}/primock/${c}`, {method: "POST"})).utterances; renderTranscript();
+};
+$("#demo-case").onchange = () => { const o = $("#demo-case").selectedOptions[0]; $("#demo-gold").textContent = o?.dataset.gold ? "Clinician's impression (hidden from the system): " + o.dataset.gold : ""; };
+(async () => {
+  await newSession(); refreshStatus();
+  const jobParam = new URLSearchParams(location.search).get("job");
+  if (jobParam) { try { const j = await api(`/api/job/${jobParam}`); if (j.done && j.result) showResults(j.result); } catch {} }
+  try { const {cases} = await api("/api/primock");
+    $("#demo-case").innerHTML = cases.map(c => `<option value="${c.id}" data-gold="${esc(c.gold)}">${c.id}</option>`).join(""); $("#demo-case").onchange(); } catch {}
+})();
+</script>
+</body>
+</html>

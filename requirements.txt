@@ -1,0 +1,9 @@
+# Core
+numpy>=1.26
+requests>=2.31
+networkx>=3.2
+rdflib>=7.0
+# Speech recognition (word timestamps; decodes audio via bundled PyAV, no system ffmpeg)
+faster-whisper>=1.0
+# Optional: Claude backend (--llm anthropic:claude-opus-5-5)
+# anthropic>=1.0
